@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overview — Phantaphat .Arj</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#f0ede6;
+  --paper:#ffffff;
+  --ink:#0a0a0a;
+  --muted:#4a4a4a;
+  --faint:#8a8a8a;
+  --hl1:#0a0a0a;
+  --hl3:#555555;
+  --hl4:#888888;
+  --hl5:#b8b8b8;
+  --hl6:#d8d8d8;
+  --line-thin:#c0c0bb;
+  --sans:'Inter',sans-serif;
+  --display:'Outfit',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+  --border:2.5px solid var(--ink);
+  --shadow:4px 4px 0 var(--ink);
+  --shadow-sm:3px 3px 0 var(--ink);
+  --nav-h:56px;
+}
+
+html,body{
+  height:100%;width:100%;
+  overflow:hidden;
+  background:var(--bg);
+  font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;
+  user-select:none;
+}
+
+/* ── HALFTONE BG ── */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:
+    radial-gradient(circle,rgba(0,0,0,.07) 1px,transparent 1px),
+    radial-gradient(circle,rgba(0,0,0,.03) 0.6px,transparent 0.6px);
+  background-size:10px 10px,5px 5px;
+  background-position:0 0,5px 5px;
+  pointer-events:none;z-index:0;
+}
+
+/* ── CORKBOARD TEXTURE ── */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:
+    repeating-linear-gradient(0deg,transparent,transparent 28px,rgba(0,0,0,.025) 28px,rgba(0,0,0,.025) 29px),
+    repeating-linear-gradient(90deg,transparent,transparent 28px,rgba(0,0,0,.025) 28px,rgba(0,0,0,.025) 29px);
+  pointer-events:none;z-index:0;
+}
+
+/* ── NAV ── */
+nav{
+  position:fixed;top:0;left:0;right:0;height:var(--nav-h);
+  background:var(--ink);border-bottom:3px solid var(--ink);
+  z-index:300;display:flex;align-items:center;justify-content:space-between;
+  padding:0 2rem;
+}
+.nav-logo{
+  font-family:var(--display);font-size:22px;font-weight:700;
+  color:#fff;text-decoration:none;display:flex;align-items:center;gap:8px;letter-spacing:.04em;
+}
+.nav-logo .logo-dot{width:9px;height:9px;background:#fff;border-radius:50%;display:inline-block}
+.nav-right{
+  font-family:var(--mono);font-size:11px;color:rgba(255,255,255,.5);
+  letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;gap:1.5rem;
+}
+.nav-badge{
+  background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.2);
+  padding:3px 12px;font-size:10px;color:rgba(255,255,255,.7);
+  font-family:var(--mono);letter-spacing:.1em;
+}
+.nav-badge.live::before{content:'● ';font-size:8px;color:#aaa}
+
+/* ── BOARD ── */
+#board{
+  position:fixed;
+  top:var(--nav-h);left:0;right:0;
+  bottom:0;
+  cursor:grab;
+  overflow:hidden;
+  z-index:1;
+}
+#board.dragging{cursor:grabbing}
+
+/* ── BOARD INNER (pannable) ── */
+#board-inner{
+  position:absolute;
+  width:3000px;height:2400px;
+  top:0;left:0;
+  transform-origin:0 0;
+}
+
+/* ── RED STRING (SVG) ── */
+#strings-svg{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  pointer-events:none;z-index:1;overflow:visible;
+}
+.string-line{
+  stroke:#222;stroke-width:1.8;fill:none;
+  stroke-dasharray:none;
+  filter:drop-shadow(1px 1px 0 rgba(0,0,0,.2));
+  transition:stroke .2s;
+}
+.string-line.highlight{stroke:#0a0a0a;stroke-width:2.5}
+
+/* ── PUSHPIN ── */
+.pin{
+  position:absolute;width:14px;height:14px;
+  background:var(--ink);border-radius:50%;
+  border:2px solid var(--ink);
+  box-shadow:2px 2px 0 rgba(0,0,0,.3);
+  z-index:10;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+}
+.pin::after{
+  content:'';position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:6px;height:6px;background:#fff;border-radius:50%;
+}
+
+/* ── BASE CARD ── */
+.card{
+  position:absolute;
+  background:var(--paper);
+  border:var(--border);
+  cursor:pointer;
+  z-index:5;
+  transition:transform .15s cubic-bezier(.16,1,.3,1), box-shadow .15s;
+}
+.card:hover{
+  transform:translate(-3px,-3px) rotate(0deg) !important;
+  box-shadow:7px 7px 0 var(--ink);
+  z-index:20;
+}
+.card-titlebar{
+  height:18px;background:var(--ink);
+  display:flex;align-items:center;padding:0 6px;gap:3px;
+}
+.ctdot{width:5px;height:5px;border-radius:50%}
+.ctdot.r{background:#fff}.ctdot.y{background:#aaa}.ctdot.g{background:#666}
+.card-label{
+  font-family:var(--display);font-weight:700;font-size:10px;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--ink);
+  background:var(--ink);padding:4px 10px;
+  border-bottom:var(--border);
+  display:flex;align-items:center;gap:.4rem;
+  color:#fff;
+}
+.card-label .cl-badge{
+  font-size:9px;background:rgba(255,255,255,.2);
+  padding:1px 6px;border:1px solid rgba(255,255,255,.3);
+  font-family:var(--mono);letter-spacing:.08em;
+}
+
+/* ── CENTER CARD (main profile) ── */
+#card-center{
+  width:200px;
+  transform:rotate(-0.5deg);
+  box-shadow:var(--shadow);
+}
+.center-photo{
+  width:100%;height:180px;
+  background:var(--hl6);
+  border-bottom:var(--border);
+  overflow:hidden;position:relative;
+}
+.center-photo img{
+  width:100%;height:100%;object-fit:cover;object-position:center top;
+  display:block;
+  filter:grayscale(100%) contrast(1.1);
+}
+/* cross-hatch overlay on photo */
+.center-photo::after{
+  content:'';position:absolute;inset:0;
+  background:
+    repeating-linear-gradient(-45deg,transparent,transparent 3px,rgba(0,0,0,.05) 3px,rgba(0,0,0,.05) 4px),
+    repeating-linear-gradient(45deg,transparent,transparent 3px,rgba(0,0,0,.04) 4px,rgba(0,0,0,.04) 5px);
+  pointer-events:none;
+}
+.center-name{
+  padding:.875rem 1rem .75rem;
+  border-bottom:2px solid var(--line-thin);
+}
+.center-name-th{
+  font-family:var(--display);font-weight:800;font-size:1.05rem;
+  color:var(--ink);line-height:1;letter-spacing:.02em;margin-bottom:2px;
+}
+.center-name-en{
+  font-family:var(--mono);font-size:9px;color:var(--muted);
+  letter-spacing:.12em;text-transform:uppercase;
+}
+.center-footer{
+  padding:.5rem 1rem;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.center-role{
+  font-family:var(--mono);font-size:8px;color:var(--muted);
+  letter-spacing:.1em;text-transform:uppercase;
+}
+.center-dot-btn{
+  width:20px;height:20px;background:var(--ink);
+  border:1.5px solid var(--ink);
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;color:#fff;
+  transition:transform .1s;
+}
+.center-dot-btn:hover{transform:scale(1.2)}
+
+/* ── INFO POPUP ── */
+#popup-info{
+  position:fixed;
+  z-index:500;
+  width:320px;
+  background:var(--paper);
+  border:var(--border);
+  box-shadow:6px 6px 0 var(--ink);
+  display:none;
+  animation:popIn .25s cubic-bezier(.34,1.4,.64,1) forwards;
+}
+#popup-info.show{display:block}
+@keyframes popIn{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
+
+.popup-titlebar{
+  height:22px;background:var(--ink);
+  display:flex;align-items:center;justify-content:space-between;padding:0 8px;
+}
+.popup-close{
+  color:#fff;font-size:12px;cursor:pointer;
+  font-family:var(--mono);letter-spacing:.1em;
+  background:none;border:none;padding:2px 6px;
+  transition:background .1s;
+}
+.popup-close:hover{background:rgba(255,255,255,.15)}
+.popup-title-txt{
+  font-family:var(--display);font-size:10px;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;color:#fff;
+}
+.popup-body{padding:1.25rem 1.5rem}
+.popup-section{margin-bottom:1rem}
+.popup-section:last-child{margin-bottom:0}
+.ps-label{
+  font-family:var(--display);font-weight:700;font-size:10px;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+  margin-bottom:.35rem;display:flex;align-items:center;gap:.4rem;
+}
+.ps-label::before{
+  content:'';width:8px;height:8px;background:var(--ink);
+  display:inline-block;flex-shrink:0;
+}
+.ps-val{
+  font-family:var(--mono);font-size:12px;color:var(--ink);
+  line-height:1.6;padding-left:14px;
+}
+.ps-val b{
+  background:var(--ink);color:#fff;padding:0 4px;font-weight:700;
+}
+.popup-divider{
+  height:2px;background:var(--line-thin);
+  margin:1rem 0;
+}
+
+/* ── EXPERIENCE CARD ── */
+#card-exp{
+  width:230px;
+  transform:rotate(1.2deg);
+  box-shadow:var(--shadow);
+}
+.exp-list{padding:.5rem 0}
+.exp-item{
+  padding:.5rem 1rem;border-bottom:1.5px solid var(--line-thin);
+  display:flex;align-items:flex-start;gap:.6rem;cursor:pointer;
+  transition:background .1s;
+}
+.exp-item:last-child{border-bottom:none}
+.exp-item:hover{background:var(--bg)}
+.exp-num{
+  font-family:var(--display);font-weight:800;font-size:.9rem;
+  color:var(--hl5);min-width:20px;padding-top:1px;
+}
+.exp-text{}
+.exp-name{font-family:var(--sans);font-size:11px;font-weight:600;color:var(--ink);margin-bottom:1px;line-height:1.3}
+.exp-sub{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.exp-badge{
+  margin-left:auto;flex-shrink:0;
+  font-family:var(--mono);font-size:8px;
+  background:var(--hl6);border:1.5px solid var(--ink);
+  padding:1px 6px;color:var(--ink);align-self:flex-start;margin-top:2px;
+}
+
+/* ── PHOTO GALLERY CARD ── */
+#card-gallery{
+  width:240px;
+  transform:rotate(-1.5deg);
+  box-shadow:var(--shadow);
+}
+.gallery-grid{
+  display:grid;grid-template-columns:1fr 1fr 1fr;
+  gap:0;
+  border-bottom:var(--border);
+}
+.gp{
+  aspect-ratio:1;border-right:2px solid var(--ink);
+  background:var(--hl6);overflow:hidden;cursor:pointer;
+  position:relative;
+}
+.gp:last-child{border-right:none}
+.gp-inner{
+  width:100%;height:100%;
+  background:repeating-linear-gradient(-45deg,var(--hl6),var(--hl6) 3px,var(--hl5) 3px,var(--hl5) 6px);
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .2s;
+}
+.gp:hover .gp-inner{transform:scale(1.08)}
+.gp-inner span{
+  font-family:var(--display);font-size:18px;color:var(--hl3);
+  font-weight:800;
+}
+.gallery-footer-bar{
+  padding:.5rem 1rem;display:flex;justify-content:space-between;align-items:center;
+}
+.gallery-count{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.gallery-btn{
+  font-family:var(--display);font-weight:700;font-size:9px;letter-spacing:.1em;
+  background:var(--ink);color:#fff;border:none;padding:3px 10px;
+  cursor:pointer;text-transform:uppercase;box-shadow:2px 2px 0 var(--hl4);
+  transition:transform .1s,box-shadow .1s;
+}
+.gallery-btn:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+
+/* ── VIDEO GRAPHER CARD ── */
+#card-video{
+  width:220px;
+  transform:rotate(0.8deg);
+  box-shadow:var(--shadow);
+}
+.video-list{padding:.25rem 0}
+.vi{
+  padding:.5rem 1rem;border-bottom:1.5px solid var(--line-thin);
+  cursor:pointer;transition:background .1s;
+  display:flex;align-items:center;gap:.75rem;
+}
+.vi:last-child{border-bottom:none}
+.vi:hover{background:var(--bg)}
+.vi-icon{
+  width:28px;height:28px;background:var(--hl1);
+  border:1.5px solid var(--ink);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;color:#fff;box-shadow:2px 2px 0 var(--hl4);
+}
+.vi-info{}
+.vi-title{font-size:11px;font-weight:600;color:var(--ink);line-height:1.3;margin-bottom:1px}
+.vi-tag{font-family:var(--mono);font-size:8px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+
+/* ── SKILLS CARD ── */
+#card-skills{
+  width:200px;
+  transform:rotate(-0.9deg);
+  box-shadow:var(--shadow);
+}
+.skills-wrap{padding:.75rem 1rem}
+.skill-row{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:.5rem;
+}
+.skill-row:last-child{margin-bottom:0}
+.skill-name{font-family:var(--mono);font-size:10px;color:var(--ink);letter-spacing:.04em;font-weight:700}
+.skill-bar{
+  height:6px;flex:1;margin-left:.5rem;
+  background:var(--hl6);border:1.5px solid var(--ink);
+  position:relative;overflow:hidden;
+}
+.skill-fill{
+  height:100%;background:var(--ink);
+  position:relative;
+}
+/* halftone fill */
+.skill-fill::after{
+  content:'';position:absolute;inset:0;
+  background-image:radial-gradient(circle,rgba(255,255,255,.3) 1px,transparent 1px);
+  background-size:3px 3px;
+}
+
+/* ── NOTE CARD (torn paper look) ── */
+#card-note{
+  width:190px;
+  transform:rotate(2.1deg);
+  box-shadow:var(--shadow);
+  background:#fafafa;
+}
+.note-lines{padding:.75rem 1rem}
+.note-line{
+  height:1.8rem;border-bottom:1.5px solid #ddd;
+  display:flex;align-items:flex-end;padding-bottom:2px;
+}
+.nl-label{
+  font-family:var(--mono);font-size:9px;color:var(--muted);
+  letter-spacing:.06em;text-transform:uppercase;
+}
+.nl-val{
+  font-family:var(--sans);font-size:11px;font-weight:600;color:var(--ink);margin-left:.4rem;
+}
+
+/* ── STAMP ── */
+.stamp{
+  position:absolute;
+  width:64px;height:64px;
+  border:3px solid var(--ink);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  text-align:center;
+  font-family:var(--display);font-weight:800;
+  background:transparent;
+  transform:rotate(-15deg);
+  z-index:15;
+  opacity:.7;
+}
+.stamp-big{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);line-height:1.2}
+.stamp-yr{font-size:14px;color:var(--ink);line-height:1}
+
+/* ── TAPE ── */
+.tape{
+  position:absolute;
+  background:rgba(0,0,0,.08);
+  border-top:1px solid rgba(0,0,0,.12);
+  border-bottom:1px solid rgba(0,0,0,.12);
+  z-index:15;
+  pointer-events:none;
+}
+
+/* ── LABEL TAGS (on strings) ── */
+.str-label{
+  position:absolute;
+  background:var(--ink);color:#fff;
+  font-family:var(--mono);font-size:9px;
+  letter-spacing:.08em;text-transform:uppercase;
+  padding:2px 8px;
+  z-index:12;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+  white-space:nowrap;
+}
+
+/* ── CORNER COUNTER ── */
+#board-counter{
+  position:fixed;bottom:1.5rem;right:1.5rem;
+  z-index:400;
+  font-family:var(--mono);font-size:10px;color:var(--muted);
+  letter-spacing:.1em;text-transform:uppercase;
+  background:var(--paper);border:var(--border);
+  padding:.4rem .875rem;box-shadow:var(--shadow-sm);
+}
+
+/* ── INSTRUCTIONS ── */
+#hint{
+  position:fixed;bottom:1.5rem;left:1.5rem;
+  z-index:400;
+  font-family:var(--mono);font-size:9px;color:var(--muted);
+  letter-spacing:.1em;text-transform:uppercase;
+  background:var(--paper);border:var(--border);
+  padding:.4rem .875rem;box-shadow:var(--shadow-sm);
+  line-height:1.7;
+}
+
+/* mouse particles */
+#particleCanvas{position:fixed;top:0;left:0;pointer-events:none;z-index:99999}
+
+/* ── POPUP BACKDROP ── */
+#popup-backdrop{
+  display:none;
+  position:fixed;inset:0;z-index:490;
+}
+#popup-backdrop.show{display:block}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="index.html" class="nav-logo"><span class="logo-dot"></span>Phantaphat .Arj</a>
+  <div class="nav-right">
+    <span class="nav-badge live">Overview Board</span>
+    <span style="font-size:10px;opacity:.5">2026</span>
+  </div>
+</nav>
+
+<!-- BOARD -->
+<div id="board">
+<div id="board-inner">
+
+  <!-- SVG strings -->
+  <svg id="strings-svg"></svg>
+
+  <!-- ════ CENTER CARD ════ -->
+  <div class="card" id="card-center" style="left:1380px;top:950px">
+    <div class="card-titlebar">
+      <div class="ctdot r"></div><div class="ctdot y"></div><div class="ctdot g"></div>
+    </div>
+    <div class="center-photo">
+      <img src="About Me/IMG_8340.jpg" alt="Phantaphat" onerror="this.parentElement.style.background='#ccc'">
+    </div>
+    <div class="center-name">
+      <div class="center-name-th">พันธภัทร อาจนนลา</div>
+      <div class="center-name-en">Phantaphat Arjnonla</div>
+    </div>
+    <div class="center-footer">
+      <span class="center-role">Frontend Dev</span>
+      <div class="center-dot-btn" id="btn-popup" title="ดูประวัติ">✦</div>
+    </div>
+  </div>
+
+  <!-- ════ EXPERIENCE CARD ════ -->
+  <div class="card" id="card-exp" style="left:1020px;top:740px">
+    <div class="card-titlebar">
+      <div class="ctdot r"></div><div class="ctdot y"></div><div class="ctdot g"></div>
+    </div>
+    <div class="card-label">Experience.Pr <span class="cl-badge">05</span></div>
+    <div class="exp-list">
+      <div class="exp-item">
+        <div class="exp-num">01</div>
+        <div class="exp-text">
+          <div class="exp-name">OFOS CineBridge</div>
+          <div class="exp-sub">Film Production</div>
+        </div>
+        <div class="exp-badge">2025</div>
+      </div>
+      <div class="exp-item">
+        <div class="exp-num">02</div>
+        <div class="exp-text">
+          <div class="exp-name">โครงการปั้นนักเล่าเรื่อง</div>
+          <div class="exp-sub">Community Film</div>
+        </div>
+        <div class="exp-badge">2024</div>
+      </div>
+      <div class="exp-item">
+        <div class="exp-num">03</div>
+        <div class="exp-text">
+          <div class="exp-name">46ICT Web Application</div>
+          <div class="exp-sub">Competition</div>
+        </div>
+        <div class="exp-badge">2025</div>
+      </div>
+      <div class="exp-item">
+        <div class="exp-num">04</div>
+        <div class="exp-text">
+          <div class="exp-name">ศิลปหัตถกรรม Web App</div>
+          <div class="exp-sub">Full-Stack</div>
+        </div>
+        <div class="exp-badge">2025</div>
+      </div>
+      <div class="exp-item">
+        <div class="exp-num">05</div>
+        <div class="exp-text">
+          <div class="exp-name">กรีฑามัธยม Live Stream</div>
+          <div class="exp-sub">SoodPr</div>
+        </div>
+        <div class="exp-badge">2024</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ GALLERY CARD ════ -->
+  <div class="card" id="card-gallery" style="left:1650px;top:720px">
+    <div class="card-titlebar">
+      <div class="ctdot r"></div><div class="ctdot y"></div><div class="ctdot g"></div>
+    </div>
+    <div class="card-label">Profile Photo Gallery <span class="cl-badge">8+</span></div>
+    <div class="gallery-grid">
+      <div class="gp"><div class="gp-inner"><span>◉</span></div></div>
+      <div class="gp"><div class="gp-inner"><span>★</span></div></div>
+      <div class="gp"><div class="gp-inner"><span>▲</span></div></div>
+    </div>
+    <div class="gallery-grid" style="border-bottom:none">
+      <div class="gp"><div class="gp-inner"><span>✦</span></div></div>
+      <div class="gp"><div class="gp-inner"><span>◆</span></div></div>
+      <div class="gp"><div class="gp-inner"><span>●</span></div></div>
+    </div>
+    <div class="gallery-footer-bar">
+      <span class="gallery-count">8 photos · portfolio</span>
+      <button class="gallery-btn">View All →</button>
+    </div>
+  </div>
+
+  <!-- ════ VIDEO GRAPHER CARD ════ -->
+  <div class="card" id="card-video" style="left:1680px;top:1160px">
+    <div class="card-titlebar">
+      <div class="ctdot r"></div><div class="ctdot y"></div><div class="ctdot g"></div>
+    </div>
+    <div class="card-label">Video Grapher <span class="cl-badge">Creative</span></div>
+    <div class="video-list">
+      <div class="vi">
+        <div class="vi-icon">▶</div>
+        <div class="vi-info">
+          <div class="vi-title">Color Grading & Edit</div>
+          <div class="vi-tag">Post Production</div>
+        </div>
+      </div>
+      <div class="vi">
+        <div class="vi-icon">🎬</div>
+        <div class="vi-info">
+          <div class="vi-title">Live Streaming</div>
+          <div class="vi-tag">Broadcast</div>
+        </div>
+      </div>
+      <div class="vi">
+        <div class="vi-icon">◉</div>
+        <div class="vi-info">
+          <div class="vi-title">Voice Acting</div>
+          <div class="vi-tag">Sound Production</div>
+        </div>
+      </div>
+      <div class="vi">
+        <div class="vi-icon">★</div>
+        <div class="vi-info">
+          <div class="vi-title">Photography</div>
+          <div class="vi-tag">Visual Arts</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ SKILLS CARD ════ -->
+  <div class="card" id="card-skills" style="left:1040px;top:1180px">
+    <div class="card-titlebar">
+      <div class="ctdot r"></div><div class="ctdot y"></div><div class="ctdot g"></div>
+    </div>
+    <div class="card-label">Tech Stack</div>
+    <div class="skills-wrap">
+      <div class="skill-row">
+        <span class="skill-name">HTML/CSS</span>
+        <div class="skill-bar"><div class="skill-fill" style="width:90%"></div></div>
+      </div>
+      <div class="skill-row">
+        <span class="skill-name">JavaScript</span>
+        <div class="skill-bar"><div class="skill-fill" style="width:72%"></div></div>
+      </div>
+      <div class="skill-row">
+        <span class="skill-name">PHP / SQL</span>
+        <div class="skill-bar"><div class="skill-fill" style="width:65%"></div></div>
+      </div>
+      <div class="skill-row">
+        <span class="skill-name">SwiftUI</span>
+        <div class="skill-bar"><div class="skill-fill" style="width:45%"></div></div>
+      </div>
+      <div class="skill-row">
+        <span class="skill-name">Python</span>
+        <div class="skill-bar"><div class="skill-fill" style="width:50%"></div></div>
+      </div>
+      <div class="skill-row">
+        <span class="skill-name">Figma</span>
+        <div class="skill-bar"><div class="skill-fill" style="width:80%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ NOTE CARD ════ -->
+  <div class="card" id="card-note" style="left:1370px;top:1270px">
+    <div class="card-titlebar">
+      <div class="ctdot r"></div><div class="ctdot y"></div><div class="ctdot g"></div>
+    </div>
+    <div class="card-label">Quick Info</div>
+    <div class="note-lines">
+      <div class="note-line"><span class="nl-label">School</span><span class="nl-val">CMU CAMT DII</span></div>
+      <div class="note-line"><span class="nl-label">Gen</span><span class="nl-val">Gen.8</span></div>
+      <div class="note-line"><span class="nl-label">Year</span><span class="nl-val">2026</span></div>
+      <div class="note-line"><span class="nl-label">Email</span></div>
+      <div class="note-line" style="border-bottom:none"><span class="nl-val" style="font-size:9px">Phantaphatarjnon@gmail</span></div>
+    </div>
+  </div>
+
+  <!-- ════ STAMP ════ -->
+  <div class="stamp" style="position:absolute;left:1570px;top:895px">
+    <div class="stamp-big">PORTFOLIO</div>
+    <div class="stamp-yr">2026</div>
+  </div>
+
+  <!-- tape pieces -->
+  <div class="tape" style="position:absolute;left:1455px;top:942px;width:70px;height:16px;transform:rotate(-3deg)"></div>
+  <div class="tape" style="position:absolute;left:1300px;top:958px;width:60px;height:14px;transform:rotate(4deg)"></div>
+
+  <!-- string labels -->
+  <div class="str-label" id="lbl-exp" style="left:1210px;top:860px">CAREER</div>
+  <div class="str-label" id="lbl-gallery" style="left:1580px;top:830px">GALLERY</div>
+  <div class="str-label" id="lbl-video" style="left:1590px;top:1120px">CREATIVE</div>
+  <div class="str-label" id="lbl-skills" style="left:1210px;top:1120px">STACK</div>
+  <div class="str-label" id="lbl-note" style="left:1370px;top:1250px">INFO</div>
+
+  <!-- pushpins -->
+  <div class="pin" id="pin-center" style="left:1480px;top:960px"></div>
+  <div class="pin" id="pin-exp" style="left:1140px;top:860px"></div>
+  <div class="pin" id="pin-gallery" style="left:1760px;top:860px"></div>
+  <div class="pin" id="pin-video" style="left:1780px;top:1140px"></div>
+  <div class="pin" id="pin-skills" style="left:1140px;top:1120px"></div>
+  <div class="pin" id="pin-note" style="left:1480px;top:1260px"></div>
+
+</div><!-- /board-inner -->
+</div><!-- /board -->
+
+<!-- INFO POPUP -->
+<div id="popup-backdrop"></div>
+<div id="popup-info">
+  <div class="popup-titlebar">
+    <span class="popup-title-txt">SUBJECT FILE — Phantaphat Arjnonla</span>
+    <button class="popup-close" id="popup-close-btn">✕ CLOSE</button>
+  </div>
+  <div class="popup-body">
+    <div class="popup-section">
+      <div class="ps-label">ชื่อ - สกุล</div>
+      <div class="ps-val">พันธภัทร อาจนนลา<br><b>Phantaphat Arjnonla</b></div>
+    </div>
+    <div class="popup-divider"></div>
+    <div class="popup-section">
+      <div class="ps-label">โรงเรียน / สถาบัน</div>
+      <div class="ps-val">CMU CAMT — Digital Innovation & Informatics<br>Gen.8 · Class of 2026</div>
+    </div>
+    <div class="popup-divider"></div>
+    <div class="popup-section">
+      <div class="ps-label">ที่อยู่</div>
+      <div class="ps-val">จ.แพร่ → เชียงใหม่, Thailand 🇹🇭</div>
+    </div>
+    <div class="popup-divider"></div>
+    <div class="popup-section">
+      <div class="ps-label">สิ่งที่ชอบ</div>
+      <div class="ps-val">📸 Photography · ✂️ Video Editing<br>💻 Web Development · 🎨 UI/UX Design<br>🎬 Film Production</div>
+    </div>
+    <div class="popup-divider"></div>
+    <div class="popup-section">
+      <div class="ps-label">ดาราศาสตร์ ✦</div>
+      <div class="ps-val">ผ่านค่าย <b>NARIT Youth Camp</b><br>สนใจดาราศาสตร์เชิง observation<br>และเทคโนโลยีกล้องโทรทรรศน์</div>
+    </div>
+  </div>
+</div>
+
+<!-- HINT -->
+<div id="hint">
+  Drag to pan &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Click ✦ for profile
+</div>
+
+<!-- COUNTER -->
+<div id="board-counter">NODES : 06</div>
+
+<canvas id="particleCanvas"></canvas>
+
+<script>
+(function(){
+"use strict";
+
+/* ── BOARD PAN + ZOOM ── */
+const board = document.getElementById('board');
+const inner = document.getElementById('board-inner');
+let panX = 0, panY = 0, scale = 1;
+let isDragging = false, startX = 0, startY = 0;
+
+function applyTransform(){
+  inner.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+}
+
+// Center on start
+function centerBoard(){
+  const bw = board.clientWidth, bh = board.clientHeight;
+  const cx = 1480, cy = 1060; // center of composition
+  panX = bw/2 - cx*scale;
+  panY = bh/2 - cy*scale;
+  applyTransform();
+}
+
+board.addEventListener('mousedown', e => {
+  if(e.target.closest('#popup-info') || e.target.closest('.center-dot-btn')) return;
+  isDragging = true;
+  startX = e.clientX - panX;
+  startY = e.clientY - panY;
+  board.classList.add('dragging');
+});
+window.addEventListener('mousemove', e => {
+  if(!isDragging) return;
+  panX = e.clientX - startX;
+  panY = e.clientY - startY;
+  applyTransform();
+});
+window.addEventListener('mouseup', () => {
+  isDragging = false;
+  board.classList.remove('dragging');
+});
+
+board.addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? 0.9 : 1.1;
+  const newScale = Math.min(Math.max(scale * delta, 0.35), 2.2);
+  // zoom toward mouse
+  const rect = board.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  panX = mx - (mx - panX) * (newScale / scale);
+  panY = my - (my - panY) * (newScale / scale);
+  scale = newScale;
+  applyTransform();
+}, {passive:false});
+
+/* Touch pan */
+let lastTouch = null;
+board.addEventListener('touchstart', e => {
+  if(e.touches.length === 1) lastTouch = {x:e.touches[0].clientX, y:e.touches[0].clientY};
+});
+board.addEventListener('touchmove', e => {
+  if(e.touches.length === 1 && lastTouch){
+    e.preventDefault();
+    panX += e.touches[0].clientX - lastTouch.x;
+    panY += e.touches[0].clientY - lastTouch.y;
+    lastTouch = {x:e.touches[0].clientX, y:e.touches[0].clientY};
+    applyTransform();
+  }
+},{passive:false});
+board.addEventListener('touchend', () => { lastTouch = null; });
+
+/* ── DRAW STRINGS ── */
+const svg = document.getElementById('strings-svg');
+
+const connections = [
+  {from:'card-center', to:'card-exp',     fx:0.1, fy:0.35, tx:1, ty:0.3},
+  {from:'card-center', to:'card-gallery', fx:0.9, fy:0.2,  tx:0, ty:0.3},
+  {from:'card-center', to:'card-video',   fx:0.9, fy:0.8,  tx:0, ty:0.3},
+  {from:'card-center', to:'card-skills',  fx:0.1, fy:0.7,  tx:1, ty:0.3},
+  {from:'card-center', to:'card-note',    fx:0.5, fy:1.0,  tx:0.5, ty:0},
+];
+
+function getCardCenter(id, fx, fy){
+  const el = document.getElementById(id);
+  const left = parseInt(el.style.left);
+  const top  = parseInt(el.style.top);
+  return {
+    x: left + el.offsetWidth * fx,
+    y: top  + el.offsetHeight * fy
+  };
+}
+
+function drawStrings(){
+  svg.innerHTML = '';
+  connections.forEach(c => {
+    const a = getCardCenter(c.from, c.fx, c.fy);
+    const b = getCardCenter(c.to,   c.tx, c.ty);
+    // slight curve
+    const cpX = (a.x + b.x)/2 + (Math.random()*40-20);
+    const cpY = (a.y + b.y)/2 - 30;
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', `M${a.x},${a.y} Q${cpX},${cpY} ${b.x},${b.y}`);
+    path.setAttribute('class','string-line');
+    svg.appendChild(path);
+  });
+}
+
+// reposition pins on string endpoints
+function positionPins(){
+  const pairings = [
+    {pin:'pin-center', id:'card-center', fx:0.5, fy:0.05},
+    {pin:'pin-exp',    id:'card-exp',    fx:0.85, fy:0.05},
+    {pin:'pin-gallery',id:'card-gallery',fx:0.15, fy:0.05},
+    {pin:'pin-video',  id:'card-video',  fx:0.15, fy:0.05},
+    {pin:'pin-skills', id:'card-skills', fx:0.85, fy:0.05},
+    {pin:'pin-note',   id:'card-note',   fx:0.5, fy:0.05},
+  ];
+  pairings.forEach(p => {
+    const el = document.getElementById(p.id);
+    const pinEl = document.getElementById(p.pin);
+    const left = parseInt(el.style.left);
+    const top  = parseInt(el.style.top);
+    pinEl.style.left = (left + el.offsetWidth * p.fx) + 'px';
+    pinEl.style.top  = (top  + el.offsetHeight * p.fy) + 'px';
+  });
+}
+
+// label positions (midpoints)
+function positionLabels(){
+  const labelPairs = [
+    {lbl:'lbl-exp',     from:'card-center', to:'card-exp',     fx:0.1,fy:0.35,tx:1,ty:0.3},
+    {lbl:'lbl-gallery', from:'card-center', to:'card-gallery', fx:0.9,fy:0.2, tx:0,ty:0.3},
+    {lbl:'lbl-video',   from:'card-center', to:'card-video',   fx:0.9,fy:0.8, tx:0,ty:0.3},
+    {lbl:'lbl-skills',  from:'card-center', to:'card-skills',  fx:0.1,fy:0.7, tx:1,ty:0.3},
+    {lbl:'lbl-note',    from:'card-center', to:'card-note',    fx:0.5,fy:1.0, tx:0.5,ty:0},
+  ];
+  labelPairs.forEach(p => {
+    const a = getCardCenter(p.from, p.fx, p.fy);
+    const b = getCardCenter(p.to,   p.tx, p.ty);
+    const lbl = document.getElementById(p.lbl);
+    lbl.style.left = ((a.x+b.x)/2) + 'px';
+    lbl.style.top  = ((a.y+b.y)/2 - 12) + 'px';
+  });
+}
+
+setTimeout(()=>{
+  drawStrings();
+  positionPins();
+  positionLabels();
+  centerBoard();
+}, 80);
+
+/* ── POPUP ── */
+const popup = document.getElementById('popup-info');
+const backdrop = document.getElementById('popup-backdrop');
+const btnPopup = document.getElementById('btn-popup');
+const btnClose = document.getElementById('popup-close-btn');
+
+function showPopup(e){
+  e.stopPropagation();
+  popup.style.top  = '50%';
+  popup.style.left = '50%';
+  popup.style.transform = 'translate(-50%,-50%)';
+  popup.classList.add('show');
+  backdrop.classList.add('show');
+}
+function closePopup(){
+  popup.classList.remove('show');
+  backdrop.classList.remove('show');
+}
+btnPopup.addEventListener('click', showPopup);
+btnClose.addEventListener('click', closePopup);
+backdrop.addEventListener('click', closePopup);
+
+/* ── MOUSE PARTICLES ── */
+const canvas = document.getElementById('particleCanvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+const symbols = ['★','◆','●','✦','▲','◉','✸'];
+const colors   = ['#0a0a0a','#3a3a3a','#666','#aaa','#fff'];
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight}
+window.addEventListener('resize', resizeCanvas); resizeCanvas();
+class Particle{
+  constructor(x,y){
+    this.x=x;this.y=y;this.size=Math.random()*9+6;
+    this.text=symbols[Math.floor(Math.random()*symbols.length)];
+    this.sx=Math.random()*2.4-1.2;this.sy=Math.random()*-1.8-0.4;
+    this.color=colors[Math.floor(Math.random()*colors.length)];
+    this.opacity=1;this.rotation=Math.random()*Math.PI*2;
+    this.rotSpeed=(Math.random()-.5)*.14;
+  }
+  update(){this.x+=this.sx;this.y+=this.sy;this.opacity=Math.max(0,this.opacity-.032);this.rotation+=this.rotSpeed}
+  draw(){
+    if(this.opacity<=0)return;
+    ctx.save();ctx.translate(this.x,this.y);ctx.rotate(this.rotation);ctx.globalAlpha=this.opacity;
+    ctx.fillStyle=this.color;ctx.strokeStyle='#0a0a0a';ctx.lineWidth=1.4;
+    ctx.font=`bold ${this.size}px Outfit,sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.strokeText(this.text,0,0);ctx.fillText(this.text,0,0);ctx.restore();
+  }
+}
+let lastMX=0,lastMY=0;
+window.addEventListener('mousemove',e=>{
+  const dx=e.clientX-lastMX,dy=e.clientY-lastMY;
+  if(Math.sqrt(dx*dx+dy*dy)>20){
+    lastMX=e.clientX;lastMY=e.clientY;
+    if(Math.random()<.55)particles.push(new Particle(e.clientX,e.clientY));
+  }
+});
+(function loop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let i=0;i<particles.length;i++){
+    particles[i].update();particles[i].draw();
+    if(particles[i].opacity<=0){particles.splice(i,1);i--;}
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ── CARD HOVER STRINGS ── */
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('mouseenter', () => {
+    svg.querySelectorAll('.string-line').forEach(l=>l.classList.add('highlight'));
+  });
+  card.addEventListener('mouseleave', () => {
+    svg.querySelectorAll('.string-line').forEach(l=>l.classList.remove('highlight'));
+  });
+});
+
+})();
+</script>
+</body>
+</html>

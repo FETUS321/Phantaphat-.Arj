@@ -464,3 +464,54 @@ footer{
   .comic-photo-zone { padding: 1.5rem 0; }
   .photo-box { width: 160px; height: 160px; }
 }
+
+/* --- Language Toggle Button --- */
+.lang-toggle {
+  display: flex; 
+  align-items: center; 
+  gap: 8px;
+  cursor: pointer; 
+  margin-left: 1.5rem;
+}
+.lang-toggle span {
+  font-family: var(--mono); 
+  font-size: 11px; 
+  font-weight: 700;
+  color: rgba(255,255,255,0.4); 
+  transition: color 0.3s;
+}
+.lang-toggle span.active { color: #fff; }
+
+.switch-track {
+  width: 34px; 
+  height: 18px; 
+  border-radius: 10px;
+  background: rgba(255,255,255,0.2); 
+  position: relative;
+  transition: background 0.3s;
+}
+.switch-thumb {
+  width: 14px; 
+  height: 14px; 
+  background: #fff; 
+  border-radius: 50%;
+  position: absolute; 
+  top: 2px; 
+  left: 2px;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.lang-toggle.is-en .switch-thumb { 
+  transform: translateX(16px); 
+}
+
+/* --- Wipe Animation Overlay --- */
+.lang-wipe-overlay {
+  position: fixed;
+  top: 0; left: 0; 
+  width: 100vw; height: 100vh;
+  background: var(--ink); /* ใช้สีดำสุดคลีน */
+  z-index: 999999;
+  pointer-events: none;
+  transform: scaleY(0);
+  transition: transform 0.6s cubic-bezier(0.76, 0, 0.24, 1);
+}
